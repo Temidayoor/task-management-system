@@ -19,7 +19,8 @@ builder.Host.UseSerilog((context, configuration) => configuration
     .WriteTo.Console()
     .WriteTo.File(
         Path.Combine(context.HostingEnvironment.ContentRootPath, "Logs", "log-.txt"),
-        rollingInterval: RollingInterval.Day));
+        rollingInterval: RollingInterval.Day,
+        shared: true));
 
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
 
