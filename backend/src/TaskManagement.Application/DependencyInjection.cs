@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using TaskManagement.Application.Interfaces;
 using TaskManagement.Application.Services.Auth;
 using TaskManagement.Application.Services.Dashboard;
@@ -22,7 +23,8 @@ public static class DependencyInjection
             sp.GetRequiredService<IJwtTokenGenerator>(),
             sp.GetRequiredService<IValidator<DTOs.Auth.RegisterRequest>>(),
             sp.GetRequiredService<IValidator<DTOs.Auth.LoginRequest>>(),
-            refreshTokenLifetime));
+            refreshTokenLifetime,
+            sp.GetRequiredService<ILogger<AuthService>>()));
 
         return services;
     }

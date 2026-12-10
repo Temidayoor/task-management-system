@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using TaskManagement.Application.DTOs.Common;
 using TaskManagement.Application.DTOs.Tasks;
 using TaskManagement.Application.Interfaces;
@@ -15,15 +16,18 @@ public class TaskService : ITaskService
     private readonly IApplicationDbContext _dbContext;
     private readonly IValidator<CreateTaskRequest> _createValidator;
     private readonly IValidator<UpdateTaskRequest> _updateValidator;
+    private readonly ILogger<TaskService> _logger;
 
     public TaskService(
         IApplicationDbContext dbContext,
         IValidator<CreateTaskRequest> createValidator,
-        IValidator<UpdateTaskRequest> updateValidator)
+        IValidator<UpdateTaskRequest> updateValidator,
+        ILogger<TaskService> logger)
     {
         _dbContext = dbContext;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _logger = logger;
     }
 
     public async Task<TaskResponse> CreateAsync(Guid userId, CreateTaskRequest request, CancellationToken cancellationToken)
@@ -34,6 +38,8 @@ public class TaskService : ITaskService
 
         _dbContext.Tasks.Add(task);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("User {UserId} created task {TaskId}.", userId, task.Id);
 
         return TaskProjections.ToResponse.Compile().Invoke(task);
     }
@@ -46,7 +52,13 @@ public class TaskService : ITaskService
             .Select(TaskProjections.ToResponse)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return task ?? throw new NotFoundException("Task not found.");
+        if (task is null)
+        {
+            _logger.LogWarning("User {UserId} requested missing/unowned task {TaskId}.", userId, taskId);
+            throw new NotFoundException("Task not found.");
+        }
+
+        return task;
     }
 
     public async Task<PagedResult<TaskResponse>> GetListAsync(Guid userId, TaskListQuery query, CancellationToken cancellationToken)
@@ -100,6 +112,7 @@ public class TaskService : ITaskService
         var task = await _dbContext.Tasks.FirstOrDefaultAsync(t => t.Id == taskId && t.UserId == userId, cancellationToken);
         if (task is null)
         {
+            _logger.LogWarning("User {UserId} tried to update missing/unowned task {TaskId}.", userId, taskId);
             throw new NotFoundException("Task not found.");
         }
 
@@ -107,7 +120,17 @@ public class TaskService : ITaskService
 
         task.UpdateDetails(request.Title, request.Description, request.DueDateUtc, request.Priority, request.Status);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _logger.LogWarning("Concurrency conflict updating task {TaskId} for user {UserId}.", taskId, userId);
+            throw;
+        }
+
+        _logger.LogInformation("User {UserId} updated task {TaskId}.", userId, taskId);
 
         return TaskProjections.ToResponse.Compile().Invoke(task);
     }
@@ -117,10 +140,13 @@ public class TaskService : ITaskService
         var task = await _dbContext.Tasks.FirstOrDefaultAsync(t => t.Id == taskId && t.UserId == userId, cancellationToken);
         if (task is null)
         {
+            _logger.LogWarning("User {UserId} tried to delete missing/unowned task {TaskId}.", userId, taskId);
             throw new NotFoundException("Task not found.");
         }
 
         _dbContext.Tasks.Remove(task);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("User {UserId} deleted task {TaskId}.", userId, taskId);
     }
 }

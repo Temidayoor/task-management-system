@@ -8,6 +8,13 @@ namespace TaskManagement.Api.ExceptionHandlers;
 
 public class GlobalExceptionHandler : IExceptionHandler
 {
+    private readonly ILogger<GlobalExceptionHandler> _logger;
+
+    public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
+    {
+        _logger = logger;
+    }
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var (statusCode, title, errors) = exception switch
@@ -43,8 +50,11 @@ public class GlobalExceptionHandler : IExceptionHandler
 
         if (statusCode == 0)
         {
+            _logger.LogError(exception, "Unhandled exception for traceId {TraceId}.", httpContext.TraceIdentifier);
             return false;
         }
+
+        _logger.LogWarning(exception, "Handled exception ({StatusCode}) for traceId {TraceId}.", statusCode, httpContext.TraceIdentifier);
 
         var problemDetails = new ProblemDetails
         {

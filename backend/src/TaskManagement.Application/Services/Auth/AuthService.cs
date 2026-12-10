@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using TaskManagement.Application.DTOs.Auth;
 using TaskManagement.Application.Interfaces;
 using TaskManagement.Domain.Entities;
@@ -16,6 +17,7 @@ public class AuthService : IAuthService
     private readonly IValidator<RegisterRequest> _registerValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly TimeSpan _refreshTokenLifetime;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         IApplicationDbContext dbContext,
@@ -23,7 +25,8 @@ public class AuthService : IAuthService
         IJwtTokenGenerator jwtTokenGenerator,
         IValidator<RegisterRequest> registerValidator,
         IValidator<LoginRequest> loginValidator,
-        TimeSpan refreshTokenLifetime)
+        TimeSpan refreshTokenLifetime,
+        ILogger<AuthService> logger)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
@@ -31,6 +34,7 @@ public class AuthService : IAuthService
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
         _refreshTokenLifetime = refreshTokenLifetime;
+        _logger = logger;
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
@@ -42,6 +46,7 @@ public class AuthService : IAuthService
         var emailExists = await _dbContext.Users.AnyAsync(u => u.Email == normalizedEmail, cancellationToken);
         if (emailExists)
         {
+            _logger.LogWarning("Register rejected: email {Email} already in use.", normalizedEmail);
             throw new InvalidOperationException("An account with this email already exists.");
         }
 
@@ -50,6 +55,8 @@ public class AuthService : IAuthService
 
         _dbContext.Users.Add(user);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("User {UserId} registered with email {Email}.", user.Id, normalizedEmail);
 
         return await IssueTokensAsync(user, cancellationToken);
     }
@@ -63,12 +70,14 @@ public class AuthService : IAuthService
 
         if (user is null)
         {
+            _logger.LogWarning("Login failed: no account for email {Email}.", normalizedEmail);
             throw new UnauthorizedAccessException("Invalid email or password.");
         }
 
         var verifyResult = _passwordHasher.Verify(user, request.Password);
         if (verifyResult == PasswordVerifyResult.Failed)
         {
+            _logger.LogWarning("Login failed: bad password for user {UserId}.", user.Id);
             throw new UnauthorizedAccessException("Invalid email or password.");
         }
 
@@ -77,6 +86,8 @@ public class AuthService : IAuthService
             user.SetPasswordHash(_passwordHasher.Hash(user, request.Password));
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
+
+        _logger.LogInformation("User {UserId} logged in.", user.Id);
 
         return await IssueTokensAsync(user, cancellationToken);
     }
@@ -89,16 +100,19 @@ public class AuthService : IAuthService
 
         if (existingToken is null || !existingToken.IsActive)
         {
+            _logger.LogWarning("Refresh rejected: token not found or inactive.");
             throw new UnauthorizedAccessException("Invalid or expired refresh token.");
         }
 
         var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == existingToken.UserId, cancellationToken);
         if (user is null)
         {
+            _logger.LogWarning("Refresh rejected: user {UserId} for token not found.", existingToken.UserId);
             throw new UnauthorizedAccessException("Invalid or expired refresh token.");
         }
 
         var response = await IssueTokensAsync(user, cancellationToken, existingToken);
+        _logger.LogInformation("Refresh token rotated for user {UserId}.", user.Id);
         return response;
     }
 
@@ -112,6 +126,7 @@ public class AuthService : IAuthService
         {
             existingToken.Revoke();
             await _dbContext.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("User {UserId} logged out.", existingToken.UserId);
         }
     }
 
