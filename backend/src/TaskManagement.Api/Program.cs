@@ -10,8 +10,6 @@ using TaskManagement.Application;
 using TaskManagement.Application.Interfaces;
 using TaskManagement.Infrastructure;
 using TaskManagement.Infrastructure.Auth;
-using TaskManagement.Infrastructure.Persistence;
-using TaskManagement.Infrastructure.Seed;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -93,13 +91,6 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
-
-    using var scope = app.Services.CreateScope();
-    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await dbContext.Database.MigrateAsync();
-    await DbSeeder.SeedAsync(
-        scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
-        scope.ServiceProvider.GetRequiredService<IPasswordHasher>());
 }
 
 app.UseHttpsRedirection();

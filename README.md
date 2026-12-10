@@ -22,7 +22,7 @@ dotnet ef database update --project src/TaskManagement.Infrastructure --startup-
 dotnet run --project src/TaskManagement.Api --launch-profile https
 ```
 
-The API listens on `https://localhost:7011` (Swagger UI at `/swagger`) in Development, and seeds a demo account (`demo@taskmanagement.local` / `Password123!`) with a few sample tasks on first run.
+The API does not auto-migrate or seed data on startup; `dotnet ef database update` is the only step that creates/updates the schema, so it must be run once per connection string before `dotnet run`. The database starts empty — register a user via `POST /api/auth/register` and create tasks via `POST /api/tasks` (Swagger UI at `/swagger`) to populate it.
 
 ### Backend tests
 
