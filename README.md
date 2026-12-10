@@ -24,6 +24,8 @@ dotnet run --project src/TaskManagement.Api --launch-profile https
 
 The API does not auto-migrate or seed data on startup; `dotnet ef database update` is the only step that creates/updates the schema, so it must be run once per connection string before `dotnet run`. The database starts empty — register a user via `POST /api/auth/register` and create tasks via `POST /api/tasks` (Swagger UI at `/swagger`) to populate it.
 
+Logs are written to `src/TaskManagement.Api/Logs/log-yyyyMMdd.txt` (one file per day, console output mirrored to file), created automatically on first run — no setup needed.
+
 ### Backend tests
 
 ```bash

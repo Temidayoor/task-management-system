@@ -30,6 +30,9 @@ frontend/.turbo/
 coverage/
 TestResults/
 
+# Logs
+backend/src/TaskManagement.Api/Logs/
+
 # OS
 .DS_Store
 Thumbs.db
