@@ -14,6 +14,7 @@ public class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
         builder.Property(t => t.Title).HasMaxLength(200).IsRequired();
         builder.Property(t => t.Description).HasMaxLength(2000);
         builder.Property(t => t.RowVersion).IsRowVersion();
+        builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
 
         builder.HasOne<User>()
             .WithMany()
