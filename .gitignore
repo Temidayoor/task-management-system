@@ -1,0 +1,35 @@
+# Visual Studio
+.vs/
+*.user
+bin/
+obj/
+
+# Rider / VSCode
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# dotnet
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Secrets - never commit real config
+backend/src/TaskManagement.Api/appsettings.Development.json
+backend/src/TaskManagement.Api/appsettings.json
+frontend/.env
+frontend/.env.local
+
+# NextJS
+frontend/.next/
+frontend/out/
+frontend/node_modules/
+frontend/.turbo/
+
+# Testing / coverage
+coverage/
+TestResults/
+
+# OS
+.DS_Store
+Thumbs.db
